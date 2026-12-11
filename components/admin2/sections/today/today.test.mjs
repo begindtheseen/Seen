@@ -65,3 +65,9 @@ test('money and the fold line read as a person would say them', () => {
   assert.equal(emptyLine([{ label: 'A' }, { label: 'B' }, { label: 'C' }]), 'Nothing waiting in A, B and C.')
   assert.equal(emptyLine([]), '')
 })
+
+test('estimated: only names stats that were read', () => {
+  const v = readToday({ stats: { listings_live: 150316, listings_stale: null }, estimated: ['listings_live', 'listings_stale', 'bogus'] })
+  assert.deepEqual(v.estimated, ['listings_live'])
+  assert.deepEqual(readToday({}).estimated, [])
+})

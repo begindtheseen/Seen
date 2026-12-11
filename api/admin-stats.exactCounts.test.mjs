@@ -46,7 +46,10 @@ test('overview (fallback path): every queue and stat counts all 2,500 rows', asy
   assert.equal(o.stats.reports_24h, N);
   assert.equal(o.stats.signups_24h, N);
   assert.equal(o.stats.revenue_7d_cents, N * 100);
-  assert.equal(o.extra.listings_counts_source, 'exact');
+  // Live listings: the planner's estimate (no scan of the jobs table on Today), flagged as an estimate.
+  assert.equal(o.extra.listings_counts_source, 'planned');
+  assert.deepEqual(o.estimated, ['listings_live']);
+  assert.equal(o.stats.listings_live, 0);
 });
 
 test('lists: totals and status counts are exact past 1,000', async () => {

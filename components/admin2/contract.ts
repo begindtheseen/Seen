@@ -68,6 +68,8 @@ export type AdminOverview = {
     signups_24h: number | null;
     revenue_7d_cents: number | null;
   };
+  /** Stats that are the planner's estimate, not an exact count (the tile says "estimate"). */
+  estimated?: string[];
   queues: Array<{ key: AdminQueueKey; label: string; count: number | null; section: AdminSection; filter?: Record<string, string> }>;
   system: { ok: boolean; line: string; failing?: Array<{ name: string; last_run: string | null; detail: string }> };
 };
