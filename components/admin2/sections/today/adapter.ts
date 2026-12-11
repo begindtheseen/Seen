@@ -32,6 +32,8 @@ export type TodayView = {
   degraded: boolean
   failedLabels: string[]
   stats: AdminOverview['stats']
+  /** Stat keys the server marked as estimates (only for numbers that were read). */
+  estimated: string[]
   /** Queues with work (or an unreadable count), in the server's order. */
   waiting: TodayQueue[]
   /** Queues that read as zero — collapsed into one quiet line. */
@@ -70,6 +72,7 @@ export function readToday(raw: unknown): TodayView {
     degraded: !!o.degraded || failed.length > 0 || anyNull,
     failedLabels: [...new Set(failed.map((f) => FAILED_LABEL[f] || f.replace(/_/g, ' ')))],
     stats,
+    estimated: (Array.isArray(o.estimated) ? o.estimated : []).filter((k): k is string => typeof k === 'string' && k in stats && (stats as Record<string, number | null>)[k] !== null),
     waiting: queues.filter((q) => q.count === null || q.count > 0),
     empty: queues.filter((q) => q.count === 0),
     system: readSystem(sys),

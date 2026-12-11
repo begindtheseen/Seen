@@ -50,7 +50,7 @@ export default function TodaySection({ active }: SectionProps) {
 
           <StatStrip label="Today in numbers">
             <StatTile label="Live listings" value={view.stats.listings_live} testId="stat-listings"
-              sub={view.stats.listings_stale === null ? 'stale count couldn’t be read' : `${fmt(view.stats.listings_stale)} stale`} />
+              sub={`${view.estimated.includes('listings_live') ? 'estimate · ' : ''}${view.stats.listings_stale === null ? 'stale count couldn’t be read' : `${fmt(view.stats.listings_stale)} stale`}`} />
             <StatTile label="New reports · 24 h" value={view.stats.reports_24h} testId="stat-reports" />
             <StatTile label="Sign-ups · 24 h" value={view.stats.signups_24h} testId="stat-signups" />
             <StatTile label="Revenue · 7 days" value={view.stats.revenue_7d_cents} format={money} sub="one-time purchases" testId="stat-revenue" />
