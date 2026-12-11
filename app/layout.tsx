@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next'
+import { Analytics } from '@vercel/analytics/react'
 import { AuthProvider } from '@/lib/auth'
 import AnalyticsProvider from '@/components/AnalyticsProvider'
 import Nav from '@/components/Nav'
@@ -120,6 +121,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {/* Cursor spotlight / tilt listener + film grain (app/motion.css) */}
           <MotionLayer />
         </AuthProvider>
+        <Analytics />
       </body>
     </html>
   )
