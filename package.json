@@ -32,9 +32,9 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.2",
-    "@vercel/functions": "3.9.7",
+    "@vercel/functions": "^3.13.0",
     "docx": "^9.12.0",
-    "next": "^15.5.28",
+    "next": "^15.5.29",
     "pdfjs-dist": "^6.4.299",
     "pdfkit": "^0.19.1",
     "posthog-js": "^1.396.6",
@@ -49,5 +49,8 @@
     "playwright": "^1.60.0",
     "typescript": "^5",
     "wordnet-db": "3.1.14"
+  },
+  "overrides": {
+    "postcss": "^8.5.23"
   }
 }
