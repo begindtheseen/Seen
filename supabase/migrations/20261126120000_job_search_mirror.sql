@@ -112,12 +112,16 @@ on conflict (id) do update set
   expires_at = excluded.expires_at, last_seen_at = excluded.last_seen_at, apply_mode = excluded.apply_mode;
 delete from public.job_search s where not exists (select 1 from public.jobs j where j.id = s.id);
 
+-- pg_trgm's schema differs between environments (public in production, extensions where 20260901012413 ran), so the
+-- operator class is named unqualified and resolves through the search path.
+create extension if not exists pg_trgm;
+
 -- The reads search makes: substring matches on the text columns (trigram), the ranked order, the area box, the
 -- newest rows (the index's minute read, the matched-jobs rail).
-create index if not exists job_search_title_trgm on public.job_search using gin (title extensions.gin_trgm_ops);
-create index if not exists job_search_company_trgm on public.job_search using gin (company extensions.gin_trgm_ops);
-create index if not exists job_search_query_trgm on public.job_search using gin (search_query extensions.gin_trgm_ops);
-create index if not exists job_search_location_trgm on public.job_search using gin (location extensions.gin_trgm_ops);
+create index if not exists job_search_title_trgm on public.job_search using gin (title gin_trgm_ops);
+create index if not exists job_search_company_trgm on public.job_search using gin (company gin_trgm_ops);
+create index if not exists job_search_query_trgm on public.job_search using gin (search_query gin_trgm_ops);
+create index if not exists job_search_location_trgm on public.job_search using gin (location gin_trgm_ops);
 create index if not exists job_search_rank_idx on public.job_search (score desc nulls last, id);
 create index if not exists job_search_latlng_idx on public.job_search (lat, lng) where lat is not null and lng is not null;
 create index if not exists job_search_created_idx on public.job_search (created_at);
