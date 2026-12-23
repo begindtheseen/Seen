@@ -1,7 +1,7 @@
 // Run: node --test api/cron-hiring-events.test.mjs
 // The external hiring-events refresh: who may run it, a dry run, what it writes (upsert by id; a source that answered
 // replaces its rows, a source that failed keeps them), and a missing table.
-import { test, beforeEach, afterEach } from 'node:test'
+import { test, mock, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import handler from './cron-hiring-events.js'
@@ -30,8 +30,9 @@ const run = (req) => new Promise((resolve) => {
   handler({ method: 'GET', query: {}, headers: {}, ...req }, res)
 })
 
-beforeEach(() => { process.env.CRON_SECRET = 'cron-secret'; process.env.SUPABASE_URL = 'https://db.test'; process.env.SUPABASE_SERVICE_KEY = 'svc' })
-afterEach(() => { globalThis.fetch = realFetch })
+// The fixtures were saved on 2026-11-17; on today's clock their events are past and get dropped.
+beforeEach(() => { mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-17T18:00:00Z') }); process.env.CRON_SECRET = 'cron-secret'; process.env.SUPABASE_URL = 'https://db.test'; process.env.SUPABASE_SERVICE_KEY = 'svc' })
+afterEach(() => { mock.timers.reset(); globalThis.fetch = realFetch })
 
 test('cron only: the Bearer secret or a manual secret; x-vercel-cron proves nothing', async () => {
   stub()
