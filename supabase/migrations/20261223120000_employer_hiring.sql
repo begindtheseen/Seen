@@ -48,7 +48,8 @@ begin
    group by company, state
   having count(*) >= 20;
 
-  delete from public.employer_hiring;
+  -- Supabase refuses a DELETE with no WHERE on API connections, which is how the cron calls this.
+  delete from public.employer_hiring where company is not null;
   insert into public.employer_hiring (company, state, roles) select company, state, roles from fresh_hiring;
   get diagnostics n = row_count;
   return n;
