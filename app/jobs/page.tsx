@@ -23,6 +23,7 @@ import { groupListings } from '@/lib/jobs/groupListings.js'
 import { isMatch } from '@/lib/server/jobPriority.js'
 import Button from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Badge'
+import SearchSignals from '@/components/layoffs/SearchSignals'
 import Icon from '@/components/ui/Icon'
 import LocationInput from '@/components/ui/LocationInput'
 import { resolvePlaceText } from '@/lib/geo/placesClient'
@@ -81,6 +82,7 @@ export default function JobsPage() {
     loadingMore,
     loadMore,
     training, setTraining,
+    demand, setDemand, demandReady,
     searchContext,
   } = useJobSearch()
   // ONE decision for the results area (lib/searchView.js): error / idle / loading / empty / results.
@@ -294,6 +296,7 @@ export default function JobsPage() {
             posted={posted} setPosted={setPosted}
             pay={pay} setPay={setPay}
             training={training} setTraining={area ? undefined : setTraining}
+            demand={demand} setDemand={demandReady || demand ? setDemand : undefined}
             hasFilters={hasFilters} clearFilters={clearFilters}
           />
         </div>
@@ -353,6 +356,14 @@ export default function JobsPage() {
           ? <WhereJobsAre context={searchContext} onPick={place => { setLocation(place); void runSearch(place) }} />
           : notice && filtered.length > 0 && <div className={bar.notice} role="status">{notice}</div>}
         {status === 'done' && !area && filtered.length > 0 && <SearchContext context={searchContext} jobs={filtered} />}
+        {status === 'done' && (typed || !!area) && (
+          <SearchSignals
+            place={area ? area.place ?? null : searchContext?.place ?? null}
+            placeLabel={area ? area.label : searchContext?.location || ''}
+            demand={demand} setDemand={demandReady || demand ? setDemand : undefined}
+            demandCount={area ? area.demandTotal ?? null : filtered.filter(x => x.demand).length}
+          />
+        )}
         {/* Area search: remote listings based here are counted apart and shown only on request. */}
         {area && status === 'done' && area.remoteTotal > 0 && (
           <div className={bar.areaRemote}>

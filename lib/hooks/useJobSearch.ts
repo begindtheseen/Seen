@@ -22,12 +22,17 @@ import { resolvePlaceText } from '@/lib/geo/placesClient'
 interface CachedSearch { jobs: Job[]; ts: number; hasMore: boolean; pages: number; notice: string | null; label: string | null; area?: AreaInfo | null; problem?: AreaProblem | null; cursor?: string | null; context?: SearchContextInfo | null }
 
 // An area search (a place, no title — api/jobs.js handleAreaSearch): what the server counted.
+/** Where a search was: a point and a radius, or a whole state (components/layoffs/SearchSignals.tsx). */
+export interface SearchPlace { lat?: number | null; lng?: number | null; miles?: number | null; state?: string | null }
 export interface AreaInfo {
+  place?: SearchPlace | null
   /** Listings (one per location) in the area. */
   total: number
   /** Jobs = cards: one per employer + title, however many locations it lists. */
   jobsTotal: number
   remoteTotal: number
+  /** Listings here whose employer has many roles open in that state; null = not known. */
+  demandTotal?: number | null
   label: string
   kind: 'point' | 'state' | 'county' | 'remote'
   radius: number | null
@@ -54,6 +59,7 @@ export interface SearchContextInfo {
   elsewherePartial: boolean
   // matches (not "other openings") inside the searched area, for "No floorhand jobs within 100 mi of Boise, ID"
   matchesInRadius: number
+  place: SearchPlace | null
 }
 function contextFrom(d: Record<string, unknown>, rows: SearchJob[], q: string, loc: string, rad: string): SearchContextInfo | null {
   const also = Array.isArray(d.also_searched) ? (d.also_searched as unknown[]).filter((x): x is string => typeof x === 'string').slice(0, 4) : []
@@ -62,8 +68,9 @@ function contextFrom(d: Record<string, unknown>, rows: SearchJob[], q: string, l
   const elsewhere = Array.isArray(d.elsewhere)
     ? (d.elsewhere as ElsewhereCluster[]).filter(c => c && typeof c.place === 'string' && typeof c.count === 'number' && c.count > 0).slice(0, 3)
     : []
-  if (!also.length && !pay && !elsewhere.length) return null
-  return { query: q, location: loc, radius: rad, alsoSearched: also, pay, elsewhere, elsewherePartial: d.elsewhere_partial === true, matchesInRadius: rows.filter(isMatchInRadius).length }
+  const place = loc && d.place && typeof d.place === 'object' ? (d.place as SearchPlace) : null
+  if (!also.length && !pay && !elsewhere.length && !place) return null
+  return { query: q, location: loc, radius: rad, alsoSearched: also, pay, elsewhere, elsewherePartial: d.elsewhere_partial === true, matchesInRadius: rows.filter(isMatchInRadius).length, place }
 }
 const isMatchInRadius = (j: SearchJob) => j.related !== false && j.in_radius !== false
 
@@ -194,6 +201,7 @@ function toJobs(items: unknown[], loc: string): SearchJob[] {
       // '' = the title says nothing about level; never a default label (the old 'Mid level').
       level: String(j.level || j.lvl || ''),
       trains_beginners: j.trains_beginners === true,
+      demand: j.demand as Job['demand'],
       relevance: numOrNull(j.relevance),
       in_radius: j.in_radius !== false,
       related: j.related !== false,
@@ -238,6 +246,8 @@ export function useJobSearch() {
   // Only listings whose posting says it trains beginners (`trains_beginners`, lib/jobs/trainsBeginners.js). A titled search
   // only: an area search reads no postings before it pages, so it cannot apply this honestly (searchArea turns it off).
   const [training, setTraining] = useState(false)
+  // Only listings whose employer has many roles open in that state (`demand`, lib/jobs/highDemand.js).
+  const [demand, setDemand] = useState(false)
   // Area search: include the remote listings based in the area (off by default — remote is not "in" a place).
   const [includeRemote, setIncludeRemote] = useState(false)
   const [area, setArea] = useState<AreaInfo | null>(null)
@@ -288,7 +298,7 @@ export function useJobSearch() {
   // The last fresh result per query|place, to tell a radius change that returned the very same rows apart from one that did not.
   const lastResultRef = useRef<{ key: string; radius: string; ids: string } | null>(null)
   const jobsRef = useRef(jobs); jobsRef.current = jobs
-  const filtersRef = useRef({ niche, level, jobType, posted, pay, training }); filtersRef.current = { niche, level, jobType, posted, pay, training }
+  const filtersRef = useRef({ niche, level, jobType, posted, pay, training, demand }); filtersRef.current = { niche, level, jobType, posted, pay, training, demand }
   const includeRemoteRef = useRef(includeRemote); includeRemoteRef.current = includeRemote
   // The last COMMITTED search (Enter / Search / a pick / a link) — what the URL shows and "Show more"
   // continues. The debounced auto-search never commits.
@@ -300,7 +310,12 @@ export function useJobSearch() {
   // A radius set FROM the URL on load: its state change must not re-run the search it came with.
   const urlRadiusRef = useRef<string | null>(null)
 
-  const hasFilters = !!(niche || level || jobType || posted || pay || training)
+  // The server stamps `demand` on every row once its counts are loaded; without it the filter is not offered, and one
+  // that came with a link is dropped rather than shown over an unfiltered list.
+  const demandReady = jobs.some(j => j.demand !== undefined)
+  useEffect(() => { if (demand && jobs.length > 0 && !demandReady) setDemand(false) }, [demand, demandReady, jobs.length])
+
+  const hasFilters = !!(niche || level || jobType || posted || pay || training || demand)
 
   // The committed search (+ current sort and filters) as the page URL: shareable, survives a reload,
   // and Back from a listing lands on it (lib/jobs/searchUrl.js). replaceState — no history entry per
@@ -309,7 +324,7 @@ export function useJobSearch() {
     const c = committedRef.current
     if (!c || typeof window === 'undefined') return
     const f = filtersRef.current
-    const qs = searchQueryString({ q: c.q, loc: c.loc, radius: over.radius ?? c.radius, sort: sortRef.current, niche: f.niche, level: f.level, type: f.jobType, posted: f.posted, pay: f.pay, training: !!c.q && f.training, remote: !c.q && includeRemoteRef.current })
+    const qs = searchQueryString({ q: c.q, loc: c.loc, radius: over.radius ?? c.radius, sort: sortRef.current, niche: f.niche, level: f.level, type: f.jobType, posted: f.posted, pay: f.pay, training: !!c.q && f.training, demand: f.demand, remote: !c.q && includeRemoteRef.current })
     replaceSearchKeepingPlaces(qs)
   }
 
@@ -330,6 +345,7 @@ export function useJobSearch() {
     if (niche) out = out.filter(j => matchesNiche(j, niche))
     if (pay) out = out.filter(j => !!j.salary)
     if (training) out = out.filter(j => j.trains_beginners === true)
+    if (demand) out = out.filter(j => !!j.demand)
     if (level) out = out.filter(j => (j.level || '').toLowerCase().includes(level))
     if (jobType) out = out.filter(j => j.type === jobType)
     // "Added to Seen" within 1/7/30 days (posted_at = the row's created_at). Every search row carries
@@ -359,7 +375,7 @@ export function useJobSearch() {
       setFiltered([])
       // The date filter is the usual culprit — say how fresh the newest listing actually is.
       const newest = posted ? Math.max(0, ...list.map(j => Date.parse(j.posted_at || '') || 0)) : 0
-      const onlyDate = posted && !niche && !level && !jobType && !pay && !training
+      const onlyDate = posted && !niche && !level && !jobType && !pay && !training && !demand
       setStatusMsg(onlyDate && newest
         ? `None of these were added to Seen in the ${posted === '1' ? 'last 24 hours' : posted === '7' ? 'last week' : 'last month'} — the newest arrived ${new Date(newest).toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric' })}.`
         : 'No listings match these filters — clear one to see the rest.')
@@ -376,7 +392,7 @@ export function useJobSearch() {
       : nMatch > 0 && nOther > 0 ? `${nMatch}${plus} match${nMatch !== 1 ? 'es' : ''} · ${nOther} other opening${nOther !== 1 ? 's' : ''}`
       : nMatch === 0 ? `No matches for "${committedRef.current?.q || ''}" — ${nOther} other opening${nOther !== 1 ? 's' : ''}`
       : `${s.length}${plus} result${s.length !== 1 ? 's' : ''}`)
-  }, [niche, level, jobType, posted, pay, training]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [niche, level, jobType, posted, pay, training, demand]) // eslint-disable-line react-hooks/exhaustive-deps
   // Latest sort + filters for the delayed top-up refresh (its timer outlives the render it was set in).
   const sortRef = useRef(sort); sortRef.current = sort
   const updateDisplayRef = useRef(updateDisplay); updateDisplayRef.current = updateDisplay
@@ -389,7 +405,7 @@ export function useJobSearch() {
     if (c && !c.q && searchedOnceRef.current) { void searchJobs('', c.loc, { radius: c.radius }); return }
     if (jobs.length > 0) updateDisplay(jobs, sort)
     writeUrl() // a filter or sort change after a committed search is part of the shareable URL
-  }, [niche, level, jobType, posted, pay, training, sort, includeRemote]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [niche, level, jobType, posted, pay, training, demand, sort, includeRemote]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Radius is a SERVER-side geo filter (the DB does the bbox scan) — it can't be applied to the
   // already-loaded listings client-side like niche/level/type. So changing the radius dropdown
@@ -426,8 +442,9 @@ export function useJobSearch() {
         if (u.type) setJobType(u.type as TypeFilter)
         if (u.posted) setPosted(u.posted as PostedFilter)
         if (u.pay) setPay(true)
+        if (u.demand) setDemand(true)
         if (u.training) setTraining(true)
-        filtersRef.current = { niche: u.niche as NicheFilter, level: u.level as LevelFilter, jobType: u.type as TypeFilter, posted: u.posted as PostedFilter, pay: u.pay, training: u.training }
+        filtersRef.current = { niche: u.niche as NicheFilter, level: u.level as LevelFilter, jobType: u.type as TypeFilter, posted: u.posted as PostedFilter, pay: u.pay, training: u.training, demand: u.demand }
         searchJobs(u.q, u.loc || '', { radius: u.radius, restore: true })
       } else if (u.loc) {
         // A place with no title is a search: every job in that area (a shared /jobs?loc=… link, Back, reload,
@@ -441,8 +458,9 @@ export function useJobSearch() {
         if (u.type) setJobType(u.type as TypeFilter)
         if (u.posted) setPosted(u.posted as PostedFilter)
         if (u.pay) setPay(true)
+        if (u.demand) setDemand(true)
         if (u.remote) { includeRemoteRef.current = true; setIncludeRemote(true) }
-        filtersRef.current = { niche: u.niche as NicheFilter, level: u.level as LevelFilter, jobType: u.type as TypeFilter, posted: u.posted as PostedFilter, pay: u.pay, training: false }
+        filtersRef.current = { niche: u.niche as NicheFilter, level: u.level as LevelFilter, jobType: u.type as TypeFilter, posted: u.posted as PostedFilter, pay: u.pay, training: false, demand: u.demand }
         searchJobs('', u.loc, { radius: u.radius, restore: true })
       }
     } catch {}
@@ -848,7 +866,7 @@ export function useJobSearch() {
     const gps = gpsRef.current && gpsRef.current.label === loc ? gpsRef.current : null
     return {
       query: '', location: loc, radius: rad, sort: sortRef.current === 'recent' ? 'recent' : 'nearest',
-      include_remote: includeRemoteRef.current, niche: f.niche, level: f.level, type: f.jobType, posted: f.posted, pay: f.pay,
+      include_remote: includeRemoteRef.current, niche: f.niche, level: f.level, type: f.jobType, posted: f.posted, pay: f.pay, demand: f.demand,
       ...(gps ? { lat: gps.lat, lng: gps.lng } : {}), ...(cursor ? { cursor } : {}),
     }
   }
@@ -857,7 +875,7 @@ export function useJobSearch() {
     const headers: Record<string, string> = authToken ? { Authorization: `Bearer ${authToken}` } : {}
     if (body.lat == null) {
       const p = new URLSearchParams({ action: 'area', loc: String(body.location), r: String(body.radius), sort: String(body.sort) })
-      for (const [k, v] of [['remote', body.include_remote ? '1' : ''], ['pay', body.pay ? '1' : ''], ['niche', body.niche], ['level', body.level], ['type', body.type], ['posted', body.posted], ['cursor', body.cursor]] as const) {
+      for (const [k, v] of [['remote', body.include_remote ? '1' : ''], ['pay', body.pay ? '1' : ''], ['demand', body.demand ? '1' : ''], ['niche', body.niche], ['level', body.level], ['type', body.type], ['posted', body.posted], ['cursor', body.cursor]] as const) {
         if (v) p.set(k, String(v))
       }
       return fetch(`/api/jobs?${p.toString()}`, { headers, signal })
@@ -866,11 +884,11 @@ export function useJobSearch() {
   }
   function areaKey(loc: string, rad: string) {
     const f = filtersRef.current
-    return `|${loc}|${rad}|${sortRef.current === 'recent' ? 'recent' : 'nearest'}|${includeRemoteRef.current ? 'r' : ''}|${f.niche}|${f.level}|${f.jobType}|${f.posted}|${f.pay ? 'p' : ''}`
+    return `|${loc}|${rad}|${sortRef.current === 'recent' ? 'recent' : 'nearest'}|${includeRemoteRef.current ? 'r' : ''}|${f.niche}|${f.level}|${f.jobType}|${f.posted}|${f.pay ? 'p' : ''}${f.demand ? 'd' : ''}`
   }
   type AreaResponse = {
-    jobs?: unknown[]; total?: number; jobs_total?: number; remote_total?: number; include_remote?: boolean; has_more?: boolean; next_cursor?: string | null
-    area?: { kind: 'point' | 'state' | 'county' | 'remote'; label: string; radius: number | null } | null; understood?: string; wider?: { radius: number; total: number } | null
+    jobs?: unknown[]; total?: number; jobs_total?: number; demand_total?: number; remote_total?: number; include_remote?: boolean; has_more?: boolean; next_cursor?: string | null
+    area?: { kind: 'point' | 'state' | 'county' | 'remote'; label: string; radius: number | null; lat?: number | null; lng?: number | null; state?: string | null } | null; understood?: string; wider?: { radius: number; total: number } | null
     complete?: boolean; pending?: boolean; unplaced?: { reason: string | null; suggestions: string[] }; message?: string; need_title?: boolean
   }
   function showArea(c: CachedSearch) {
@@ -933,7 +951,7 @@ export function useJobSearch() {
         const entry: CachedSearch = d.area
           ? {
               jobs: rows, ts: Date.now(), hasMore: d.has_more === true, pages: 1, notice: null, label: null, cursor: d.next_cursor ?? null, problem: null,
-              area: { total: d.total ?? rows.length, jobsTotal: d.jobs_total ?? d.total ?? rows.length, remoteTotal: d.remote_total ?? 0, label: d.area.label, kind: d.area.kind, radius: d.area.radius, includeRemote: d.include_remote === true, wider: d.wider ?? null, complete: d.complete !== false, typed: loc, understood: d.understood || null, sort: sortRef.current === 'recent' ? 'recent' : 'nearest' },
+              area: { total: d.total ?? rows.length, jobsTotal: d.jobs_total ?? d.total ?? rows.length, remoteTotal: d.remote_total ?? 0, demandTotal: d.demand_total ?? null, place: { lat: d.area.lat, lng: d.area.lng, state: d.area.state, miles: d.area.radius }, label: d.area.label, kind: d.area.kind, radius: d.area.radius, includeRemote: d.include_remote === true, wider: d.wider ?? null, complete: d.complete !== false, typed: loc, understood: d.understood || null, sort: sortRef.current === 'recent' ? 'recent' : 'nearest' },
             }
           : { jobs: [], ts: Date.now(), hasMore: false, pages: 1, notice: null, label: null, cursor: null, area: null,
               problem: { message: d.message || 'That place could not be searched.', suggestions: d.unplaced?.suggestions || [], reason: d.unplaced?.reason ?? null, needTitle: d.need_title === true } }
@@ -1033,6 +1051,7 @@ export function useJobSearch() {
     setPosted('')
     setPay(false)
     setTraining(false)
+    setDemand(false)
     if (areaRef.current) return // the area search re-runs on the filter change
     setFiltered(applySort(jobs, sort))
     setStatusMsg(jobs.length > 0 ? `${jobs.length} result${jobs.length !== 1 ? 's' : ''}` : 'Enter a search above →')
@@ -1064,6 +1083,7 @@ export function useJobSearch() {
     posted, setPosted,
     pay, setPay,
     training, setTraining,
+    demand, setDemand, demandReady,
     sort, setSort,
     hasFilters,
     // area search (a place, no title)

@@ -27,6 +27,8 @@ import { JOB_INSIGHTS_VERSION } from '@/lib/jobInsightsVersion.js'
 import ListingScoreRing from '@/components/jobs/ListingScoreRing'
 import BeforeYouApply from '@/components/jobs/BeforeYouApply'
 import HiringEventNote from '@/components/jobs/HiringEventNote'
+import LayoffNote from '@/components/layoffs/LayoffNote'
+import { demandText } from '@/lib/jobs/highDemand.js'
 import PostingInput, { PostingReadRow, type PostingRead } from '@/components/jobs/PostingInput'
 import { readFacts } from '@/lib/postingRead.js'
 import { needsSignIn, signInHereHref, SIGNIN_EXPIRED_TEXT } from '@/lib/toolAuth.js'
@@ -393,6 +395,7 @@ export default function JobDetailDrawer({ job, isLoggedIn, onClose, onApply, onC
             {!closed && avail === 'active' && <Badge tone="info" icon="radio">Active listing — seen recently</Badge>}
             {!closed && !checkedOpen && avail === 'stale' && <p className={d.notice} data-tone="caution"><Icon name="triangle-alert" size={14} />May be closed — verify before applying.</p>}
             {!closed && !checkedOpen && avail === 'expired' && <p className={d.notice} data-tone="bad"><Icon name="circle-x" size={14} />Likely closed — check the company&apos;s careers page.</p>}
+            {!closed && job.demand && <p className={d.fine} data-testid="high-demand"><Icon name="trending-up" size={14} />High demand: {companyName} has {demandText(job.demand)} on Seen.</p>}
             {/* Factual freshness — literally-true observations of OUR data (never an employer verdict). */}
             {job.freshness?.label && <p className={d.fine}>{job.freshness.label}</p>}
             {closed ? null : !reportedInactive ? (
@@ -407,6 +410,7 @@ export default function JobDetailDrawer({ job, isLoggedIn, onClose, onApply, onC
           {/* Before you apply — a beginner's checks, the words explained, a pay-to-train caution (from this posting only).
               Its résumé link opens the same Optimize sheet as the footer's Optimize button, and only where that button shows. */}
           {!closed && <HiringEventNote job={job} />}
+          <LayoffNote company={job.company} />
           {!closed && <BeforeYouApply job={job} onCheckResume={externalApply && !seenApply ? () => onApply(job) : undefined} />}
 
           {/* AI Insights — only when there is a posting to read (one "no description" message, below). */}

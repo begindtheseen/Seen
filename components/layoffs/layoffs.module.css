@@ -1,0 +1,15 @@
+/* Layoff notices where people already are: a company page, a listing, a tracked application, and the line above a
+   search's results. Ink on quiet surfaces, like a posting's hiring event; the link is the only colour. */
+.card { margin: var(--sp-4) 0; padding: var(--sp-4) var(--sp-5); border-radius: var(--r-card); background: var(--surface-1); border: 1px solid var(--border-1); display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; text-align: left; }
+.head { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px var(--sp-2); font-size: var(--fs-sm); color: var(--text-2); line-height: 1.5; }
+.head b { font-weight: 600; color: var(--text-1); }
+.head svg, .compact svg { color: var(--text-3); flex-shrink: 0; }
+.line { margin: 0; font-size: var(--fs-sm); color: var(--text-2); line-height: 1.5; overflow-wrap: anywhere; }
+.fine { margin: 0; font-size: var(--fs-sm); color: var(--text-3); line-height: 1.5; }
+.link { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.compact { flex-basis: 100%; margin: var(--sp-2) 0; display: flex; align-items: flex-start; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--text-2); line-height: 1.5; overflow-wrap: anywhere; }
+.compact svg { margin-top: 4px; }
+.signals { margin: 0 0 var(--sp-3); display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); min-width: 0; }
+.signal { margin: 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--text-3); overflow-wrap: anywhere; }
+.signal b { font-weight: 600; color: var(--text-2); }
+@media (max-width: 560px) { .card { padding: var(--sp-4); } }

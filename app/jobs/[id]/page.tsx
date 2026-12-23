@@ -33,6 +33,8 @@ import { isGradeableScore } from '@/lib/gradeGate'
 import ListingScoreRing from '@/components/jobs/ListingScoreRing'
 import BeforeYouApply from '@/components/jobs/BeforeYouApply'
 import HiringEventNote from '@/components/jobs/HiringEventNote'
+import LayoffNote from '@/components/layoffs/LayoffNote'
+import { demandText } from '@/lib/jobs/highDemand.js'
 import EmployerGradeChip from '@/components/jobs/EmployerGradeChip'
 import { JOB_INSIGHTS_VERSION } from '@/lib/jobInsightsVersion.js'
 import PostingInput, { PostingReadRow, type PostingRead } from '@/components/jobs/PostingInput'
@@ -219,6 +221,7 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
           apply_url: r.apply_url ? String(r.apply_url) : (r.url ? String(r.url) : null),
           availability_status: r.availability_status ? String(r.availability_status) : undefined,
           freshness: (r as { freshness?: Job['freshness'] }).freshness,
+          demand: (r as { demand?: Job['demand'] }).demand,
           employer_posted: r.is_employer_posted === true,
           apply_mode: r.apply_mode === 'seen' || r.apply_mode === 'both' ? r.apply_mode : 'external',
           edited_at: r.edited_at ? String(r.edited_at) : undefined,
@@ -502,6 +505,7 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
           {!closed && !checkedOpen && avail === 'stale' && <p className={d.notice} data-tone="caution"><Icon name="triangle-alert" size={14} />This listing hasn&apos;t been seen in 7+ days and may be closed. Verify before applying.</p>}
           {job.filled && <p className={d.notice} data-tone="good"><Icon name="circle-check" size={14} />This position has been filled — the employer closed it on Seen.</p>}
           {avail === 'expired' && !job.filled && !closed && !checkedOpen && <p className={d.notice} data-tone="bad"><Icon name="circle-x" size={14} />This listing is likely closed — it hasn&apos;t been seen in 14+ days. Check the company&apos;s careers page directly.</p>}
+          {!job.filled && !closed && job.demand && <p className={d.fine} data-testid="high-demand"><Icon name="trending-up" size={14} />High demand: {displayCompanyName(job.company) || job.company} has {demandText(job.demand)} on Seen.</p>}
           {job.freshness?.label && <p className={d.fine}>{job.freshness.label}</p>}
           {job.edited_at && <p className={d.fine}><Icon name="pencil" size={12} /> Edited by the employer {new Date(job.edited_at).toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', year: 'numeric' })}</p>}
           {closed ? null : !reportedInactive ? (
@@ -516,6 +520,7 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
         {/* Before you apply — a beginner's checks, the words explained, a pay-to-train caution (from this posting only).
             Its résumé link opens the Optimize sheet, only where the Optimize button above shows. */}
         {!job.filled && !closed && <HiringEventNote job={job} />}
+        <LayoffNote company={job.company} />
         {!job.filled && !closed && <BeforeYouApply job={job} onCheckResume={postingHref && !takesSeenApply(job) ? () => setShowApplyModal(true) : undefined} />}
 
         {/* AI insights — only when there is a posting to read (one "no description" message, below). */}
