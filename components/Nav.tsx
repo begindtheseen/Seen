@@ -463,6 +463,7 @@ export default function Nav() {
         {!isSeeker && <Link href="/companies" className={`side-menu-item${isActive('/companies') ? ' active' : ''}`}><span className="side-menu-icon"><Icon name="building-2" size={18} /></span>Companies</Link>}
         <Link href="/agencies" className={`side-menu-item${isActive('/agencies') ? ' active' : ''}`}><span className="side-menu-icon"><Icon name="ghost" size={18} /></span>Agency ghost index</Link>
         <Link href="/demand" className={`side-menu-item${isActive('/demand') ? ' active' : ''}`}><span className="side-menu-icon"><Icon name="chart-column" size={18} /></span>Hiring demand</Link>
+        <Link href="/layoffs" className={`side-menu-item${isActive('/layoffs') ? ' active' : ''}`}><span className="side-menu-icon"><Icon name="megaphone" size={18} /></span>Layoff notices</Link>
         <Link href="/feed" className={`side-menu-item${isActive('/feed') ? ' active' : ''}`}><span className="side-menu-icon"><Icon name="radio" size={18} /></span>Live feed</Link>
         {/* Public employer portal — reachable for everyone (logged-out and logged-in). */}
         <Link href="/employers" className={`side-menu-item${isActive('/employers') ? ' active' : ''}`}><span className="side-menu-icon"><Icon name="handshake" size={18} /></span>For employers</Link>
