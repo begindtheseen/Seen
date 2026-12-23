@@ -277,3 +277,22 @@ test('round 7: "Remote US" typed as the place lists the remote-only US jobs, lab
   assert.equal(typo.body.area.label, 'Phoenix, AZ');
   assert.equal(typo.body.understood, 'Pheonix AZ');
 });
+
+test('high demand: rows are stamped once the counts are loaded, and the filter counts and pages only those employers', async () => {
+  const { loadDemand, resetDemand } = await import('../lib/server/highDemand.js');
+  const area = async (b) => (await call({ query: '', ...b })).body;
+  const before = await area({ location: 'Phoenix, AZ', radius: '25' });
+  assert.ok(before.jobs.every((j) => !('demand' in j)), 'no counts, no stamp: the page must not offer the filter');
+  assert.equal(before.demand_total, undefined);
+  const busy = POOL.filter((r) => r.location === 'Tempe, AZ').slice(0, 3);
+  resetDemand();
+  await loadDemand('https://db.example', {}, async () => new Response(JSON.stringify(busy.map((r) => ({ company: r.company.toLowerCase(), state: 'AZ', roles: 25 })))));
+  const all = await area({ location: 'Phoenix, AZ', radius: '25' });
+  assert.equal(all.total, before.total);
+  assert.equal(all.demand_total, 3);
+  const only = await area({ location: 'Phoenix, AZ', radius: '25', demand: true });
+  assert.equal(only.total, 3);
+  assert.deepEqual(only.jobs.map((j) => j.company).sort(), busy.map((r) => r.company).sort());
+  assert.deepEqual(only.jobs[0].demand, { roles: 25, state: 'AZ' });
+  resetDemand();
+});

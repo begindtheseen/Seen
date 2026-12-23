@@ -19,6 +19,9 @@ import Badge from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
 import { eventDateLabel } from '@/lib/jobs/hiringEvents.js'
 import Icon from '@/components/ui/Icon'
+import { demandText } from '@/lib/jobs/highDemand.js'
+import { dayLabel, noticeFacts } from '@/lib/jobs/layoffNotices.js'
+import { useLayoffNotice } from '@/components/layoffs/useLayoffs'
 import s from './JobCard.module.css'
 import { displayLocation } from '@/lib/jobs/displayLocation.js'
 import { distanceLabel } from '@/lib/jobs/distanceLabel.js'
@@ -44,6 +47,7 @@ export default function JobCard({ job, onSaveToggle, onOpen, onCheckCompany, alr
   const companyName = displayCompanyName(job.company) || job.company
   const logoLetter = (companyName || '?')[0].toUpperCase()
   const pay = displayPay(job)
+  const layoff = useLayoffNotice(job.company)
 
   function toggleSave(e: React.MouseEvent) {
     e.stopPropagation()
@@ -104,6 +108,17 @@ export default function JobCard({ job, onSaveToggle, onOpen, onCheckCompany, alr
             {job.hiring_event && (
               <span className={s.chip} title={`${job.hiring_event.label} in this posting${job.hiring_event.time ? ` · ${job.hiring_event.time}` : ''}`} data-testid="chip-hiring-event">
                 <Icon name="calendar" size={12} />{job.hiring_event.label} · {eventDateLabel(job.hiring_event)}
+              </span>
+            )}
+            {/* The employer has many roles open in this state (lib/jobs/highDemand.js); the number is on the chip. */}
+            {job.demand && (
+              <span className={s.chip} title={`${companyName} has ${demandText(job.demand)} on Seen`} data-testid="chip-high-demand">
+                <Icon name="trending-up" size={12} />High demand · <b className="tnum">{job.demand.roles.toLocaleString('en-US')}</b> roles open
+              </span>
+            )}
+            {layoff && (
+              <span className={s.chip} title={`The notice states ${noticeFacts(layoff.notice)}`} data-testid="chip-layoff">
+                <Icon name="megaphone" size={12} />Layoff notice filed · {dayLabel(layoff.notice.notice)}
               </span>
             )}
             {typeof employerScore === 'number'

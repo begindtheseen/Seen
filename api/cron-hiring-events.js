@@ -50,6 +50,21 @@ export async function writeRows(rows, summary, { supabaseUrl, serviceKey, fetchI
   return { table: 'ok', written, removed };
 }
 
+/**
+ * Recount which employers have many roles open per state (public.employer_hiring, migration 20261223120000), read by the
+ * job search's "High demand" label. Its own step: whatever happens here, the events are written.
+ */
+async function refreshDemand({ supabaseUrl, serviceKey, fetchImpl = fetch }) {
+  try {
+    const r = await fetchImpl(`${supabaseUrl}/rest/v1/rpc/refresh_employer_hiring`, { method: 'POST', headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(10_000) });
+    const text = await r.text();
+    if (r.ok) return { high_demand: Number(text) || 0 };
+    return { high_demand_error: r.status === 404 ? 'function missing' : `${r.status} ${text.slice(0, 120)}` };
+  } catch (e) {
+    return { high_demand_error: String(e.message || e).slice(0, 120) };
+  }
+}
+
 async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ error: 'GET or POST' });
   if (!isVercelCron(req) && !hasCronSecret(req)) return res.status(401).json({ error: 'cron only' });
@@ -63,6 +78,9 @@ async function handler(req, res) {
   if (dry) return res.status(200).json({ ...out, dry: true });
   const supabaseUrl = process.env.SUPABASE_URL, serviceKey = process.env.SUPABASE_SERVICE_KEY;
   if (!supabaseUrl || !serviceKey) return res.status(503).json({ ...out, ok: false, error: 'DB unavailable' });
+  const demand = await refreshDemand({ supabaseUrl, serviceKey });
+  if (demand.high_demand_error) console.error('[cron-hiring-events] high demand not refreshed:', demand.high_demand_error);
+  Object.assign(out, demand);
   try {
     const w = await writeRows(rows, summary, { supabaseUrl, serviceKey, now: runStart, runStart });
     return res.status(200).json({ ...out, ...w });

@@ -20,7 +20,6 @@ const COLS: Array<{ title: string; links: Array<{ href: string; label: string }>
     { href: '/companies', label: 'Company intel' },
     { href: '/agencies', label: 'Agency Ghost Index' },
     { href: '/demand', label: 'Hiring demand' },
-    { href: '/layoffs', label: 'Layoff notices' },
     { href: '/feed', label: 'Live feed' },
     { href: '/ghosted', label: 'Been ghosted?' },
     { href: '/lists', label: 'Monthly lists' },

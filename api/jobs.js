@@ -59,6 +59,8 @@ import { placeListing, withinRadius, inState as geoInState, placeSearch, RADIUS_
 import { readAreaRows, readAreaRowsFromIndex, rankArea, pageArea, warmPlacements } from '../lib/server/areaSearch.js';
 import { MIN_HOURLY } from '../lib/jobs/pay.js';
 import { collapseLocationVariants, roleKey } from '../lib/jobs/groupListings.js';
+import { layoffAnswer } from '../lib/server/layoffRead.js';
+import { demandOf, demandReady, loadDemand } from '../lib/server/highDemand.js';
 import { alsoSearched, paySummary, elsewhereClusters } from '../lib/jobs/searchContext.js';
 import { readHiringEventsAnswer } from '../lib/server/hiringEvents.js';
 import { listingHiringEvent } from '../lib/jobs/hiringEvents.js';
@@ -631,6 +633,14 @@ async function handleRequest(req, res) {
     return handleHiringEvents(req, res, _body);
   }
 
+  // ── Layoff notices employers filed with the states (lib/server/layoffRead.js) ──
+  if (_body.action === 'layoffs') {
+    if (await applyRateLimit(req, res, 'job-read', { bucketKey: rlBucket.key })) return;
+    const { status, cache, body } = await layoffAnswer();
+    res.setHeader('Cache-Control', cache);
+    return res.status(status).json(body);
+  }
+
   // ── Recommended jobs: personalized from resume_skills ────────────────────
   if (_body.action === 'recommended') {
     if (await applyRateLimit(req, res, 'job-read', { bucketKey: rlBucket.key })) return;
@@ -678,10 +688,11 @@ async function handleRequest(req, res) {
       if (r.status === 400) r = await get(cols);
       const rows = r.ok ? await r.json() : [];
       if (!Array.isArray(rows) || !rows.length) return res.status(404).json({ error: 'Not found' });
+      await withTimeout(loadDemand(U, { apikey: K, Authorization: `Bearer ${K}` }), 1000, null);
       // Attach the score's factor breakdown so the detail page can show WHY, not just a number,
       // plus the factual freshness descriptor (our-own-observation facts — never an employer verdict).
       const job = withTenantName({
-        ...rows[0], url: rows[0].apply_url || null,
+        ...rows[0], ...stampDemand(rows[0]), url: rows[0].apply_url || null,
         salary: honestSalary(rows[0]), // the same pay rule as every list (a stored sub-wage line is never shown)
         ...scoreRow(rows[0]), score_explanation: explainListingScore(rows[0]),
         freshness: computeListingFreshness(rows[0]),
@@ -786,6 +797,8 @@ async function handleRequest(req, res) {
     // Only serve() needs these two (cached per instance): loaded beside the search's reads, not in front of them.
     const suppressedP = getSuppressedSet(SUPABASE_URL, dbHeaders);
     const featuredP = getFeaturedSet(SUPABASE_URL, dbHeaders);
+    // Employers with many roles open per state (lib/server/highDemand.js): a small table, cached per instance.
+    const demandP = SUPABASE_URL && SUPABASE_SERVICE_KEY ? withTimeout(loadDemand(SUPABASE_URL, dbHeaders), 1500, null) : Promise.resolve();
 
     const qNorm = safeQuery.toLowerCase();
 
@@ -852,6 +865,7 @@ async function handleRequest(req, res) {
     let seedsDropped = 0; // Seen's own seed/test rows kept out of results (reported, never served)
     serve = async (list, { withPosts = true, limit = PAGE } = {}) => {
       const base = Array.isArray(list) ? list : [];
+      await demandP;
       // A later page carries only its own slice: the direct posts already led page one.
       const employerPool = withPosts ? await employerPoolP : [];
       const relevant = (employerPool || []).filter((row) =>
@@ -879,6 +893,7 @@ async function handleRequest(req, res) {
           // A MATCH (the role typed) vs an opening that only shares a word with it — the page lists
           // matches first and the rest under "Other openings" (jobRelevance.isTitleRelated).
           related: isTitleRelated(j, relevanceQuery, { canonical }),
+          ...stampDemand(j),
         };
         // A search that names the company (company name typed into the job search) ranks that
         // company's listings first — jobPriority.priorityTier, kept by the client's sort too.
@@ -901,6 +916,9 @@ async function handleRequest(req, res) {
     //                 nationwide rows the corpus fill (corpusRelevant) already read — grouped to a nearby big place.
     const searchContext = (jobs, pool = null) => {
       const out = {};
+      // Where the search was, for the layoff-notice line above the results.
+      if (searchState) out.place = { state: searchState };
+      else if (center) out.place = { lat: center.lat, lng: center.lng, miles: radiusMiles };
       try {
         const also = alsoSearched(jobs, relevanceQuery);
         if (also.length) out.also_searched = also;
@@ -1259,6 +1277,11 @@ async function handleRequest(req, res) {
     return res.status(500).json({ error: err.message, jobs: [] });
   }
 }
+
+// `demand` on a served listing: { roles, state } when its employer has many roles open there, null when not. The key is
+// left out while the counts are not loaded, which is how the page knows not to offer the filter. `j` holds the stored
+// company name (before lib/server/tenantNames.js renames it for display).
+const stampDemand = (j) => (demandReady() ? { demand: demandOf(j) } : {});
 
 // DB jobs row → the UI listing shape every search response uses.
 function toUiRow(j, loc = '') {
@@ -1767,6 +1790,7 @@ async function handleAreaSearch(req, res, body) {
     posted: AREA_POSTED.has(String(body.posted)) ? String(body.posted) : '',
     pay: body.pay === true,
   };
+  const wantDemand = body.demand === true;
   const headers = { apikey: K, Authorization: `Bearer ${K}` };
   await withTimeout(ensureSearchTable(U, headers), 1500, 'jobs');
   // The area read keeps going after an answer on purpose: it fills the per-instance area cache the page's re-ask
@@ -1782,7 +1806,7 @@ async function handleAreaSearch(req, res, body) {
     // Everything the answer needs starts at once (production preview 2026-11-27: a fresh server spent its first seconds
     // reading the employer-name registry inline before the listings read began, and the page got "busy"). The names
     // come from the per-instance cache (≤ 4 s cold); the index is used only if it is already loaded here.
-    const namesP = Promise.all([getSuppressedSet(U, headers), tenantNamesFast(U, headers)]);
+    const namesP = Promise.all([getSuppressedSet(U, headers), tenantNamesFast(U, headers), withTimeout(loadDemand(U, headers), 1500, null)]);
     const idx = await getJobIndex({ waitMs: 0, waitUntil }).catch(() => null);
     const useIndex = !!(idx && areaIndexReady(idx));
     const areaRead = (m, budgetMs) => (useIndex && indexRows() ? Promise.resolve(readAreaRowsFromIndex(indexRows(), place, m)) : readAreaRows({ db, area: place, miles: m, budgetMs, waitUntil }));
@@ -1790,7 +1814,8 @@ async function handleAreaSearch(req, res, body) {
     // read keeps filling) — well inside the 9 s answer deadline.
     const firstReadP = areaRead(miles ?? 0, 5000);
     const [suppressed, tenantNames] = await namesP;
-    const exclude = (row) => isSeedListing(row) || titleNamesNonUs(row.title) || (row.apply_url && suppressed.has(_normUrl(row.apply_url)));
+    const exclude = (row) => isSeedListing(row) || titleNamesNonUs(row.title) || (row.apply_url && suppressed.has(_normUrl(row.apply_url)))
+      || (wantDemand && demandReady() && !demandOf(row));
     const rankOpts = { includeRemote, filters, sort, exclude, level: inferLevel, salary: honestSalary };
     const count = async (m) => {
       const { rows } = await areaRead(m, 3000);
@@ -1821,7 +1846,7 @@ async function handleAreaSearch(req, res, body) {
         const j = byId.get(String(x.row.id));
         if (!j) return null;
         return {
-          ...toUiRow(j, loc),
+          ...toUiRow(j, loc), ...stampDemand(j),
           in_radius: true, related: true, remote: x.remote,
           distance_miles: x.miles, distance_by: x.by, near_place: x.place,
         };
@@ -1849,6 +1874,7 @@ async function handleAreaSearch(req, res, body) {
       // The page shows one card per employer + job title (lib/jobs/groupListings.js — "+N more locations"), so the
       // count of jobs is told apart from the count of listings (locations).
       total: list.length, jobs_total: new Set(list.map((x) => roleKey(x.row))).size,
+      ...(demandReady() ? { demand_total: list.filter((x) => demandOf(x.row)).length } : {}),
       onsite_total: onsiteTotal, remote_total: remoteTotal, include_remote: includeRemote,
       has_more: hasMore, next_cursor: nextCursor, offset: before, page_size: AREA_PAGE, sort,
       radius: miles,

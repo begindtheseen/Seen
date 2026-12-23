@@ -25,6 +25,7 @@ import { isGradeableScore, notEnoughReviewsLabel, gradeBasisLabel, MIN_REPORTS_F
 import { Crumbs } from '@/components/shell/PageHeader'
 import { LoadError } from '@/components/shell/LoadStates'
 import ListingSignals from '@/components/ListingSignals'
+import LayoffNote from '@/components/layoffs/LayoffNote'
 import WarnFriendShare from '@/components/growth/WarnFriendShare'
 import TrackCta from '@/components/company/TrackCta'
 import CompanyAnswers from '@/components/company/CompanyAnswers'
@@ -729,6 +730,7 @@ export default function CompanyPage({ params }: { params: Promise<{ slug: string
           <Icon name="circle-help" size={40} className={c.missingIcon} />
           <h1 className={c.missingTitle}>{displayName}</h1>
           <p className={c.missingText}>Seen has no applicant accounts for this company yet.</p>
+          <LayoffNote company={companyName} />
           {didYouMean}
           <div className={c.missingActions}>
             <Button variant="secondary" href={reportHref} iconRight="arrow-right">Report an outcome</Button>
@@ -920,6 +922,9 @@ export default function CompanyPage({ params }: { params: Promise<{ slug: string
             <TrackCta company={displayName} slug={slug} responsePct={sum.ratesShown ? sum.responsePct : null} />
           </div>
         )}
+
+        {/* A layoff notice this employer filed with its state, when a state list Seen reads has one. */}
+        {companyName && <LayoffNote company={companyName} />}
 
         {/* The company's own job posts, rated on their own — after the grade, separate from (and never part of)
             it. The server's read comes with the page (listingSeed); without it the card asks the API itself. */}

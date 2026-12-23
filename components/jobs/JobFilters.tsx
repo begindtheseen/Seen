@@ -6,6 +6,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { NicheFilter, LevelFilter, TypeFilter, PostedFilter } from '@/lib/hooks/useJobSearch'
+import { DEMAND_MIN } from '@/lib/jobs/highDemand.js'
 import styles from './JobFilters.module.css'
 
 const NICHE: Array<[NicheFilter, string]> = [
@@ -37,6 +38,7 @@ export default function JobFilters({
   posted, setPosted,
   pay = false, setPay,
   training = false, setTraining,
+  demand = false, setDemand,
   hasFilters, clearFilters,
 }: {
   niche: NicheFilter; setNiche: (v: NicheFilter) => void
@@ -47,6 +49,8 @@ export default function JobFilters({
   // "Paid training": only listings whose posting says it trains beginners. Leave setTraining out where it cannot apply
   // (an area search reads no postings before it pages) and the option is not offered.
   training?: boolean; setTraining?: (v: boolean) => void
+  // "High demand": only employers with many roles open in the state. Leave setDemand out while the counts are not loaded.
+  demand?: boolean; setDemand?: (v: boolean) => void
   hasFilters: boolean; clearFilters: () => void
 }) {
   const [open, setOpen] = useState(false)
@@ -69,6 +73,8 @@ export default function JobFilters({
   if (posted) active.push({ k: 'posted', text: label(POSTED, posted), clear: () => setPosted('' as PostedFilter) })
   if (pay && setPay) active.push({ k: 'pay', text: 'Shows pay', clear: () => setPay(false) })
   if (training && setTraining) active.push({ k: 'training', text: 'Paid training', clear: () => setTraining(false) })
+
+  if (demand && setDemand) active.push({ k: 'demand', text: 'High demand', clear: () => setDemand(false) })
 
   return (
     <div className={styles.wrap} ref={ref}>
@@ -134,6 +140,15 @@ export default function JobFilters({
               <select className={styles.select} value={training ? '1' : ''} onChange={e => setTraining(e.target.value === '1')} data-testid="filter-training">
                 <option value="">Any listing</option>
                 <option value="1">Only listings with paid training</option>
+              </select>
+            </label>
+          )}
+          {setDemand && (
+            <label className={styles.row}>
+              <span className={styles.label} title={`The employer has ${DEMAND_MIN} or more different roles open in that state on Seen`}>Employer</span>
+              <select className={styles.select} value={demand ? '1' : ''} onChange={e => setDemand(e.target.value === '1')} data-testid="filter-demand">
+                <option value="">Any employer</option>
+                <option value="1">High demand ({DEMAND_MIN}+ roles open)</option>
               </select>
             </label>
           )}

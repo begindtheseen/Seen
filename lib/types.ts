@@ -124,6 +124,9 @@ export interface Job {
   /** The posting says the employer takes and trains beginners ("paid training", "no experience required",
    *  "apprenticeship program" — lib/jobs/trainsBeginners.js). Data for a quiet "Paid training" note. */
   trains_beginners?: boolean
+  /** The employer has many different roles open in the listing's state (lib/jobs/highDemand.js); null = it does not;
+   *  absent = the counts were not loaded. */
+  demand?: { roles: number; state: string } | null
   /** An upcoming dated event the posting announces (a hiring event, job fair, walk-in interviews…) —
    *  lib/jobs/hiringEvents.js. Null or absent when the posting announces none, or its dates have passed. */
   hiring_event?: PostingEvent | null

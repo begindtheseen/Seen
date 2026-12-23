@@ -28,6 +28,7 @@ import { EVENT_ANSWERS, eventAnsweredEvent, plannedEvent } from '@/lib/tracker/e
 import InterviewPrep from '@/components/tracker/InterviewPrep'
 import s from '@/components/track/track.module.css'
 import Icon from '@/components/ui/Icon'
+import LayoffNote from '@/components/layoffs/LayoffNote'
 
 function GuestHeader() {
   return (
@@ -187,6 +188,7 @@ export default function GuestTracker({ still = false }: { still?: boolean } = {}
                     <button type="button" className={s.ghost} onClick={() => void calledIn(a.id)} data-testid="gt-called-in"><Icon name="calendar" size={15} /> They called me in</button>
                   )}
                   <button type="button" className={s.ghost} onClick={() => void remove(a.id)} aria-label={`Remove ${a.company} ${a.role}`}>Remove</button>
+                  {a.status === 'active' && <LayoffNote company={a.company} compact />}
                   {/* A hiring event added with "I'm going": its date before, "How did it go?" after (lib/tracker/eventPlan.js). */}
                   {plannedEvent(a) && (
                     <div style={{ flexBasis: '100%', minWidth: 0 }}>

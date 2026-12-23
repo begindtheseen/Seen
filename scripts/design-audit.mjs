@@ -18,7 +18,7 @@ import sharp from 'sharp';
 const BASE = process.env.BASE || 'http://localhost:3100';
 const PAGES = [
   '/', '/jobs?q=cashier&loc=Phoenix%2C+AZ', '/jobs/fx-1', '/tracker', '/pricing', '/companies', '/company/amazon',
-  '/login', '/resume', '/dashboard', '/faq', '/agencies', '/report', '/employers', '/feed', '/demand', '/layoffs', '/data', '/methods',
+  '/login', '/resume', '/dashboard', '/faq', '/agencies', '/report', '/employers', '/feed', '/demand', '/data', '/methods',
   '/ghost-report', '/compare', '/saved', '/profile', '/resume/studio', '/this-page-does-not-exist',
 ];
 const WIDTHS = [[390, 844, true], [1280, 800, false]];

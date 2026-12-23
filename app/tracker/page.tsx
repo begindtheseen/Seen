@@ -40,6 +40,7 @@ import { aiHeaders } from '@/lib/aiHeaders'
 import { showReportReward } from '@/lib/rewardNotice'
 import s from '@/components/tracker/tracker.module.css'
 import Icon, { type IconName } from '@/components/ui/Icon'
+import LayoffNote from '@/components/layoffs/LayoffNote'
 import { LoadError, PageSkeleton } from '@/components/shell/LoadStates'
 import type { CheckType } from '@/lib/constants'
 const SurveyModal = dynamic(() => import('@/components/SurveyModal'), { ssr: false })
@@ -208,6 +209,7 @@ function AppCard({ app, expanded, setExpanded, onUpdate, onEdit, onRemove, onSha
       {/* Stage control — six buttons on wide screens, chip + "Next: … →" on phones. */}
       {isActive && <StagePipeline stage={app.stage} onStage={st => onUpdate(app.id, { stage: st })} />}
       {nextLine && <div className={s.nextCheck}>{nextLine}</div>}
+      {isActive && <LayoffNote company={app.company} compact />}
       {fastOutcome(app) && (
         <div className={s.fast}>
           That was fast — double-check the date?
